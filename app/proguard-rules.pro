@@ -6,3 +6,6 @@
 
 # Keep NativeBridge native methods
 -keep class io.github.jqssun.airplay.bridge.NativeBridge { *; }
+
+# Fire OS 5: target of rewritten Compose ripple calls
+-keep class io.github.jqssun.airplay.compat.RippleCompat { *; }
