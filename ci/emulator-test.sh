@@ -37,10 +37,32 @@ OK=0
 for H in $PORTS; do
   P=$((16#$H))
   adb forward tcp:$P tcp:$P
-  R=$(printf 'GET /info RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: AirPlay/550.10\r\n\r\n' | timeout 5 nc -q 3 127.0.0.1 $P | head -c 400)
+  R=$(python3 - "$P" <<'PY'
+import socket, sys, time
+p = int(sys.argv[1]); out = b""
+try:
+    s = socket.create_connection(("127.0.0.1", p), timeout=8)
+    s.sendall(b"GET /info RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: AirPlay/550.10\r\nX-Apple-ProtocolVersion: 1\r\nContent-Length: 0\r\n\r\n")
+    end = time.time() + 8
+    while time.time() < end:
+        try:
+            b = s.recv(4096)
+        except socket.timeout:
+            break
+        if not b: break
+        out += b
+        if b"\r\n\r\n" in out and len(out) > 60: break
+except Exception as e:
+    print("socket error:", e)
+print(out[:300])
+PY
+)
   echo "port $P -> $(echo "$R" | head -1)" | tee -a $OUT/ports.txt
   echo "$R" | grep -q "200 OK" && OK=1
 done
+adb shell cat /proc/net/tcp /proc/net/tcp6 | grep -i " 0A " | head
+echo "---- app log ----"
+adb logcat -d | grep -iE "airplay|raop|httpd|uxplay|dnssd|nsd" | tail -120
 [ $OK = 1 ] || fail "no port answered AirPlay GET /info with 200 OK"
 
 # leave it running a bit longer, then press DPAD keys like the Fire TV remote
