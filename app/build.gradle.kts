@@ -79,6 +79,8 @@ android {
         checkOnly += setOf("NewApi")
         abortOnError = true
         warningsAsErrors = false
+        textReport = true
+        textOutput = file("stdout")
     }
 
     dependenciesInfo {

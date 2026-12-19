@@ -171,7 +171,10 @@ class ServerVolumeState(private val context: Context) {
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    private fun _isHeadsetOn(): Boolean =
+    @Suppress("DEPRECATION")
+    private fun _isHeadsetOn(): Boolean = if (android.os.Build.VERSION.SDK_INT < 23)
+        audioManager.isWiredHeadsetOn || audioManager.isBluetoothA2dpOn
+    else
         audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
             device.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                 device.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
