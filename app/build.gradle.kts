@@ -11,7 +11,7 @@ val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
-val allAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+val allAbis = listOf("armeabi-v7a", "x86_64")
 
 android {
     namespace = "io.github.jqssun.airplay"
@@ -30,8 +30,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.jqssun.airplay"
-        minSdk = 23
+        applicationId = "io.github.jqssun.airplay.firestick"
+        minSdk = 22
         targetSdk = 37
         versionCode = 36
         versionName = "0.0.36"
@@ -72,6 +72,13 @@ android {
                 cmake { arguments += "-DSANITIZE=ON" }
             }
         }
+    }
+
+    lint {
+        // Fire OS 5 = API 22: fail the build on any call that needs a newer Android
+        checkOnly += setOf("NewApi")
+        abortOnError = true
+        warningsAsErrors = false
     }
 
     dependenciesInfo {

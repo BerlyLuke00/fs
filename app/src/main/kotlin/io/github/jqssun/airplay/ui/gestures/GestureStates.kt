@@ -134,7 +134,7 @@ class SeekGestureState(private val viewModel: MainViewModel) {
 
 @Stable
 class ServerVolumeState(private val context: Context) {
-    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
 
     var percentage by mutableIntStateOf(_current())
