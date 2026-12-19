@@ -9,7 +9,7 @@ fail() { echo "FAIL: $*"; echo "FAIL: $*" > $OUT/result.txt; adb logcat -d > $OU
 
 adb shell getprop ro.build.version.sdk | tee $OUT/sdk.txt
 adb logcat -c
-adb install -r airplay-firestick.apk 2>&1 | tee $OUT/install.txt
+adb install -r a.apk 2>&1 | tee $OUT/install.txt
 grep -q Success $OUT/install.txt || fail "install"
 
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null

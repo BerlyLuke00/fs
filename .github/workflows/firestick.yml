@@ -60,8 +60,8 @@ jobs:
           export SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
           ./gradlew :app:assembleRelease --console=plain --stacktrace
           ls -la app/build/outputs/apk/release/
-          cp app/build/outputs/apk/release/app-release.apk airplay-firestick.apk
-          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt dump badging airplay-firestick.apk | grep -E "sdkVersion|native-code|package"
+          cp app/build/outputs/apk/release/app-release.apk a.apk
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt dump badging a.apk | grep -E "sdkVersion|native-code|package"
 
       - name: Upload lint report
         if: always()
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: airplay-firestick.apk
+          path: a.apk
 
   emulator-test:
     needs: build
@@ -122,4 +122,4 @@ jobs:
           tag_name: fs
           name: AirPlay per Fire TV Stick (Android 5.1)
           make_latest: true
-          files: airplay-firestick.apk
+          files: a.apk
