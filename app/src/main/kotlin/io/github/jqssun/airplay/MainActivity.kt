@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
         if (missing.isNotEmpty()) permissions.launch(missing.toTypedArray())
 
         bindService(Intent(this, AirPlayService::class.java), connection, BIND_AUTO_CREATE)
+        if (savedInstanceState == null) window.decorView.post { CrashReport.showIfAny(this) }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
