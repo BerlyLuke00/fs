@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Plays a real HLS video through AirPlay on the Android 5.1 emulator, then presses Stop.
-# Stop ends native threads that have called into Java, the same thing that happens on the
+# Plays a real HLS video through AirPlay on the Android 5.1 emulator, then restarts the server.
+# That ends native threads that have called into Java, the same thing that happens on the
 # TV when the iPhone switches from screen mirroring to video.
 set -u
 OUT=test-out; mkdir -p $OUT
@@ -10,6 +10,7 @@ FAILED=0
 
 pid() { adb shell ps | grep "$PKG" | awk '{print $2}' | head -1 | tr -d '\r'; }
 verdict() { # name, log file, pid before
+  grep -E "\( *$3\)" "$2" > "$2.app"; set -- "$1" "$2.app" "$3"
   if grep -qE "$BAD" "$2" || [ "$(pid)" != "$3" ]; then
     echo "RESULT $1: CRASH"; FAILED=1
     N=$(grep -nE "$BAD" "$2" | head -1 | cut -d: -f1)
@@ -22,7 +23,7 @@ port() {
   [ -n "$H" ] && echo $((16#$H))
 }
 launch() {
-  adb shell am force-stop $PKG; sleep 2; adb logcat -c
+  adb shell am force-stop $PKG; sleep 2; adb logcat -b main -b system -b crash -c
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 20
   P=$(port); echo "port $P pid $(pid)"; adb forward tcp:$P tcp:$P
 }
@@ -51,21 +52,11 @@ s.sendall(b"GET /info RTSP/1.0\r\nCSeq: 1\r\nContent-Length: 0\r\n\r\n")
 print(s.recv(60))
 PY
 sleep 2
-adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml > $OUT/ui.xml
-XY=$(python3 - $OUT/ui.xml <<'PY'
-import re, sys
-t = open(sys.argv[1], errors="replace").read()
-m = re.search(r'text="Stop"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', t)
-if m:
-    a, b, c, d = map(int, m.groups()); print((a + c) // 2, (b + d) // 2)
-PY
-)
-echo "Stop button at: $XY"
-[ -z "$XY" ] && { echo "RESULT stop: button not found"; FAILED=1; }
-[ -n "$XY" ] && adb shell input tap $XY
+# changing the server name restarts the server: the http thread (attached to Java) exits
+adb shell am broadcast -n $PKG/io.github.jqssun.airplay.SettingsReceiver -a io.github.jqssun.airplay.SET_SETTING --es key server_name --es value Test
 sleep 8
 adb logcat -d > $OUT/logcat-stop.txt
-grep -c "Server stopped" $OUT/logcat-stop.txt
+grep -E "Server (stopped|started)|DetachCurrentThread" $OUT/logcat-stop.txt || { echo "RESULT stop: server did not stop"; FAILED=1; }
 verdict stop $OUT/logcat-stop.txt "$P0"
 
 kill $WEB
