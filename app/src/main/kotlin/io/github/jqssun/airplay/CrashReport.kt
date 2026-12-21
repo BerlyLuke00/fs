@@ -20,6 +20,7 @@ object CrashReport {
     private const val FILE = "last_crash.txt"
     private const val PREFS = "crash_report"
     private const val SEEN = "seen_marker"
+    private val CAUSE = Regex("^[EF]/|DetachCurrentThread|JNI DETECTED|Abort|art ")
 
     fun install(ctx: Context) {
         val f = File(ctx.filesDir, FILE)
@@ -47,7 +48,11 @@ object CrashReport {
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getString(SEEN, null) == marker) null else {
                 prefs.edit().putString(SEEN, marker).apply()
-                lines.subList(maxOf(0, idx - 45), minOf(lines.size, idx + 40)).joinToString("\n")
+                // most useful part first: it must be readable in one photo, without scrolling
+                val before = lines.subList(maxOf(0, idx - 60), idx)
+                val causes = before.filter { CAUSE.containsMatchIn(it) }.takeLast(8)
+                val after = lines.subList(idx + 1, minOf(lines.size, idx + 14))
+                (causes + marker + after + "---- prima ----" + before.takeLast(45)).joinToString("\n")
             }
         }
     } catch (_: Throwable) {
@@ -60,21 +65,23 @@ object CrashReport {
         val native = previousCrashFromLogcat(activity)
         if (java == null && native == null) return
         val text = buildString {
+            append("v").append(activity.packageManager.getPackageInfo(activity.packageName, 0).versionName).append("\n")
             if (java != null) append(java.lines().take(40).joinToString("\n")).append("\n\n")
-            if (native != null) append("---- log ----\n").append(native)
+            if (native != null) append(native)
         }
         val tv = TextView(activity).apply {
             setText(text)
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
             setPadding(24, 24, 24, 24)
-            setTextIsSelectable(true)
         }
-        val scroll = ScrollView(activity).apply { addView(tv); isFocusable = true }
+        // the focused ScrollView scrolls with the remote's up/down keys; Back or OK closes the dialog
+        val scroll = ScrollView(activity).apply { addView(tv); isFocusable = true; isFocusableInTouchMode = true }
         AlertDialog.Builder(activity)
-            .setTitle("L'app si è chiusa: fai una foto a questo schermo")
+            .setTitle("L'app si è chiusa: fai una foto (su/giù per scorrere)")
             .setView(scroll)
             .setPositiveButton("OK", null)
             .show()
+        scroll.requestFocus()
     }
 }

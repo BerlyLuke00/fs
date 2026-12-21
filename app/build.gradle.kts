@@ -35,8 +35,8 @@ android {
         applicationId = "io.github.jqssun.airplay.firestick"
         minSdk = 22
         targetSdk = 37
-        versionCode = 36
-        versionName = "0.0.36"
+        versionCode = 37
+        versionName = "0.0.37"
 
         externalNativeBuild {
             cmake {

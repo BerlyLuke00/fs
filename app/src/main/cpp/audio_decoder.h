@@ -1,6 +1,7 @@
 #ifndef AUDIO_DECODER_H
 #define AUDIO_DECODER_H
 
+#include <android/api-level.h>
 #include <android/log.h>
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
@@ -186,7 +187,8 @@ static inline std::optional<CodecConfig> codecConfig(int ct, int spf, int sample
         return c;
     }
     c.mime = "audio/mp4a-latm";
-    c.preferName = AAC_INPROC_DECODER;
+    // Codec2 only exists from Android 10; on Fire OS 5 asking for it just fails first
+    c.preferName = android_get_device_api_level() >= 29 ? AAC_INPROC_DECODER : nullptr;
     c.ffmpegId = AV_CODEC_ID_AAC;
     if (ct == CT_AAC_ELD) {
         // AAC-ELD AudioSpecificConfig: AOT=39, 44100, stereo, then ELDSpecificConfig

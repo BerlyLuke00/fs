@@ -2,7 +2,7 @@ name: Fire TV Stick (Fire OS 5 / Android 5.1) build + test
 
 on:
   push:
-    branches: [ "main", "firestick-api22" ]
+    branches: [ "main", "fix-*" ]
   workflow_dispatch:
 
 permissions:
@@ -100,7 +100,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash ci/emulator-test.sh
+          script: bash ci/emulator-test.sh && bash ci/playback-test.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -110,6 +110,7 @@ jobs:
 
   release:
     needs: emulator-test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
