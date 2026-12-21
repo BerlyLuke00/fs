@@ -1,98 +1,19 @@
-name: Fire TV Stick (Fire OS 5 / Android 5.1) build + test
-
+name: Playback test on the published APK
 on:
   push:
-    branches: [ "main", "firestick-api22" ]
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
+    branches: [ "test-old-apk" ]
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: "zulu"
-          java-version: "21"
-          cache: "gradle"
-
-      - name: Signing config
-        run: |
-          cat > local.properties <<EOF
-          storeFile=$GITHUB_WORKSPACE/firestick.jks
-          storePassword=firestick
-          keyAlias=firestick
-          keyPassword=firestick
-          EOF
-          chmod +x ./gradlew
-
-      # Libraries that declare minSdk 23 are overridden one by one (the manifest merger stops at the
-      # first one). The NewApi lint below and the emulator test catch real API 23+ calls in our code.
-      - name: Override library minSdk for API 22
-        run: |
-          M=app/src/main/AndroidManifest.xml
-          for i in $(seq 1 60); do
-            if ./gradlew :app:processReleaseMainManifest --console=plain -q > merge.log 2>&1; then
-              echo "manifest merge OK after $i passes"; break; fi
-            PKG=$(grep -o 'tools:overrideLibrary="[^"]*"' merge.log | head -1 | sed 's/.*="\(.*\)"/\1/')
-            if [ -z "$PKG" ]; then cat merge.log | tail -60; exit 1; fi
-            echo "override: $PKG"
-            if grep -q 'tools:overrideLibrary' $M; then
-              sed -i "s|tools:overrideLibrary=\"|tools:overrideLibrary=\"$PKG,|" $M
-            else
-              sed -i 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:tools="http://schemas.android.com/tools">\n\n    <uses-sdk tools:overrideLibrary="'"$PKG"'" />|' $M
-            fi
-          done
-          grep -n "overrideLibrary" $M | cut -c1-400
-          cp $M merged-manifest-overrides.xml
-
-      - name: Lint (calls that need Android 6+)
-        run: ./gradlew :app:lintRelease --console=plain
-
-      - name: Build release APK
-        run: |
-          export SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
-          ./gradlew :app:assembleRelease --console=plain --stacktrace
-          ls -la app/build/outputs/apk/release/
-          cp app/build/outputs/apk/release/app-release.apk a.apk
-          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt dump badging a.apk | grep -E "sdkVersion|native-code|package"
-
-      - name: Upload lint report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: reports
-          path: |
-            app/build/reports/lint-results-release.html
-            merge.log
-            merged-manifest-overrides.xml
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: a.apk
-
-  emulator-test:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
-        with:
-          name: apk
+      - run: curl -fsSL -o a.apk https://github.com/BerlyLuke00/fs/releases/download/fs/a.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run on Android 5.1 (API 22) emulator
-        uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 22
           arch: x86_64
@@ -100,26 +21,4 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash ci/emulator-test.sh
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: emulator-results
-          path: test-out/
-
-  release:
-    needs: emulator-test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: apk
-      - name: Publish APK (latest)
-        uses: softprops/action-gh-release@v3
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: fs
-          name: AirPlay per Fire TV Stick (Android 5.1)
-          make_latest: true
-          files: a.apk
+          script: bash ci/playback-test.sh
