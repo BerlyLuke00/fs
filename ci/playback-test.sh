@@ -85,14 +85,20 @@ play redirect "http://10.0.2.2:8000/go" ""
 play dash-hidden "http://10.0.2.2:8000/dash/stream" ""
 play mp4-hidden "http://10.0.2.2:8000/file" ""
 play denied "http://10.0.2.2:8000/denied" "HTTP 403"
-play modern-https "https://valid-isrgrootx1.letsencrypt.org/" "HTTP 200 da valid-isrgrootx1"
+curl -sI -o /dev/null -w "runner: letsencrypt.org %{http_code}\n" https://letsencrypt.org/
+play modern-https "https://letsencrypt.org/" "HTTP 200 da letsencrypt.org"
 
 echo "==== 4. logs screen with the remote"
 adb shell wm size 1280x720; adb shell wm density 213; launch
-adb shell input keyevent 20; adb shell input keyevent 20; adb shell input keyevent 20; adb shell input keyevent 22; adb shell input keyevent 23; sleep 3
-shot logs-bottom
-for i in 1 2 3; do adb shell input keyevent 21; sleep 1; done
+key() { for k in "$@"; do adb shell input keyevent $k; sleep 1; done; }
+key 20 20 20 21 21 22 23; sleep 2
+shot logs-open
+key 19 19 19 19
 shot logs-up
+key 21 21
+shot logs-pages
+key 20
+shot logs-down
 
 echo "==== 5. power on"
 adb root > /dev/null; sleep 4; adb wait-for-device

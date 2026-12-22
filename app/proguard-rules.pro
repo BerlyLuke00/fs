@@ -9,3 +9,6 @@
 
 # Fire OS 5: target of rewritten Compose ripple calls
 -keep class io.github.jqssun.airplay.compat.RippleCompat { *; }
+
+# readable error names in the on-screen logs
+-keepnames class * extends java.lang.Throwable
