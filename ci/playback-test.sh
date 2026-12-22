@@ -29,7 +29,7 @@ launch() {
 }
 
 adb install -r a.apk | tail -1
-(cd ci/hls && exec python3 -m http.server 8000 > ../../$OUT/http.txt 2>&1) &
+python3 ci/server.py 8000 > $OUT/http.txt 2>&1 &
 WEB=$!
 
 echo "==== 1. video"
@@ -58,6 +58,49 @@ sleep 8
 adb logcat -d > $OUT/logcat-stop.txt
 grep -E "Server (stopped|started)|DetachCurrentThread" $OUT/logcat-stop.txt || { echo "RESULT stop: server did not stop"; FAILED=1; }
 verdict stop $OUT/logcat-stop.txt "$P0"
+
+play() { # name, url, expected log line (empty: must play)
+  launch; P0=$(pid)
+  timeout 60 python3 ci/airplay_play.py "$P" "$2" 10 > $OUT/p.txt 2>&1; RC=$?
+  adb logcat -d | grep -E "\( *$P0\)" > $OUT/logcat-$1.txt
+  if [ -z "$3" ]; then
+    if [ $RC = 0 ]; then echo "RESULT $1: plays, $(tail -1 $OUT/p.txt)"; else echo "RESULT $1: FAIL"; FAILED=1; tail -4 $OUT/p.txt; fi
+  elif grep -q "$3" $OUT/logcat-$1.txt; then echo "RESULT $1: expected message"
+  else echo "RESULT $1: FAIL, message missing"; FAILED=1; fi
+  grep -E "AirPlayService" $OUT/logcat-$1.txt | grep -vE "Sender|Server|volume" | cut -c1-240
+  grep -qE "$BAD" $OUT/logcat-$1.txt && { echo "RESULT $1: CRASH"; FAILED=1; grep -E "AndroidRuntime" $OUT/logcat-$1.txt | head -20; }
+}
+shot() { # small copy of the screen, printed so it can be looked at from the job log
+  adb exec-out screencap -p > $OUT/$1.png
+  python3 -c "
+import sys,io,base64
+from PIL import Image
+i=Image.open('$OUT/$1.png').convert('RGB'); i.thumbnail((640,640)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
+print('SHOT $1 '+base64.b64encode(b.getvalue()).decode())"
+}
+pip install -q --break-system-packages pillow 2>&1 | tail -1
+echo "==== 3. formats"
+play hls-hidden "http://10.0.2.2:8000/watch?id=1" ""
+play redirect "http://10.0.2.2:8000/go" ""
+play dash-hidden "http://10.0.2.2:8000/dash/stream" ""
+play mp4-hidden "http://10.0.2.2:8000/file" ""
+play denied "http://10.0.2.2:8000/denied" "HTTP 403"
+play modern-https "https://valid-isrgrootx1.letsencrypt.org/" "HTTP 200 da valid-isrgrootx1"
+
+echo "==== 4. logs screen with the remote"
+adb shell wm size 1280x720; adb shell wm density 213; launch
+adb shell input keyevent 20; adb shell input keyevent 20; adb shell input keyevent 20; adb shell input keyevent 22; adb shell input keyevent 23; sleep 3
+shot logs-bottom
+for i in 1 2 3; do adb shell input keyevent 21; sleep 1; done
+shot logs-up
+
+echo "==== 5. power on"
+adb root > /dev/null; sleep 4; adb wait-for-device
+adb shell input keyevent 3; sleep 1; adb shell am kill $PKG; sleep 1
+adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -n $PKG/io.github.jqssun.airplay.BootReceiver | tail -1
+sleep 20
+F=$(adb shell dumpsys activity activities | grep -m1 "mFocusedActivity\|mResumedActivity"); echo "$F"
+if echo "$F" | grep -q $PKG; then echo "RESULT power-on: app on screen"; else echo "RESULT power-on: FAIL"; FAILED=1; fi
 
 kill $WEB
 exit $FAILED

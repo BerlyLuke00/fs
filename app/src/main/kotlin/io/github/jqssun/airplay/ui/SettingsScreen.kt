@@ -56,6 +56,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val allowNewConn by viewModel.pref(Prefs.ALLOW_NEW_CONN).collectAsState()
     val usbOnly by viewModel.pref(Prefs.USB_ONLY).collectAsState()
     val autoStart by viewModel.pref(Prefs.AUTO_START).collectAsState()
+    val bootOpenApp by viewModel.pref(Prefs.BOOT_OPEN_APP).collectAsState()
     val bootAutoStart by viewModel.pref(Prefs.BOOT_AUTO_START).collectAsState()
     val runInBackground by viewModel.pref(Prefs.RUN_IN_BACKGROUND).collectAsState()
     val serverPort by viewModel.pref(Prefs.SERVER_PORT).collectAsState()
@@ -107,6 +108,13 @@ fun SettingsScreen(viewModel: MainViewModel) {
             description = stringResource(R.string.setting_boot_auto_start_desc),
             checked = bootAutoStart,
             onCheckedChange = { viewModel.set(Prefs.BOOT_AUTO_START, it) }
+        )
+
+        SettingSwitch(
+            title = stringResource(R.string.setting_boot_open_app),
+            description = stringResource(R.string.setting_boot_open_app_desc),
+            checked = bootOpenApp,
+            onCheckedChange = { viewModel.set(Prefs.BOOT_OPEN_APP, it) }
         )
 
         SettingSwitch(

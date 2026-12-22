@@ -90,6 +90,9 @@
     <string name="setting_server_port">Server port</string>
     <string name="setting_auto_start">Start server automatically</string>
     <string name="setting_auto_start_desc">Start the AirPlay server when the app launches</string>
+    <string name="setting_boot_open_app">Open the app at power on</string>
+    <string name="setting_boot_open_app_desc">Show this app instead of the home screen when the Fire Stick is powered</string>
+    <string name="logs_hint">Up/Down: scroll · Left/Right: page</string>
     <string name="setting_boot_auto_start">Start server at boot</string>
     <string name="setting_boot_auto_start_desc">Start the AirPlay server when the device starts</string>
     <string name="setting_run_in_background">Run in background</string>

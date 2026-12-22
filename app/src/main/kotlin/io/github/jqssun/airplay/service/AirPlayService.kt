@@ -310,6 +310,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             _videoPlaybackSize.value = width to height
         }
         airPlayVideoPlayer.onTitle = { _videoTitle.value = it ?: "" }
+        airPlayVideoPlayer.onLog = ::log
         airPlayVideoPlayer.onEnded = { _endVideoPlayback("AirPlay Video stopped (player)") }
         airPlayVideoPlayer.onPlaybackInfo = { snapshot ->
             if (nativeHandle != 0L) {
@@ -351,6 +352,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         if (intent?.action == ACTION_START_SERVER) {
             promoteToForeground()
             _startServer(ensureServiceStarted = false)
+            if (intent.getBooleanExtra(EXTRA_OPEN_APP, false)) _openAfterBoot()
             if (_serverState.value != ServerState.RUNNING) stopSelf(startId)
         }
         return START_NOT_STICKY
@@ -1142,6 +1144,16 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         return builder.build()
     }
 
+    // the Fire TV home screen may come up after us and cover the app, so check again a few times
+    private fun _openAfterBoot() {
+        val handler = Handler(Looper.getMainLooper())
+        longArrayOf(500, 7_000, 15_000).forEach { delayMs ->
+            handler.postDelayed({
+                if (!io.github.jqssun.airplay.AirPlayApp.visible) launchMainActivity()
+            }, delayMs)
+        }
+    }
+
     private fun launchMainActivity() {
         Handler(Looper.getMainLooper()).post {
             val launchIntent = Intent(this, MainActivity::class.java)
@@ -1186,6 +1198,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         const val ACTION_PLAY_PAUSE = "io.github.jqssun.airplay.PLAY_PAUSE"
         const val ACTION_NEXT = "io.github.jqssun.airplay.NEXT"
         const val ACTION_PREV = "io.github.jqssun.airplay.PREV"
+        const val EXTRA_OPEN_APP = "open_app"
         const val ACTION_START_SERVER = "io.github.jqssun.airplay.START_SERVER"
         // shared with dpad/double-tap seeks
         const val VIDEO_SEEK_STEP_MS = 10_000L

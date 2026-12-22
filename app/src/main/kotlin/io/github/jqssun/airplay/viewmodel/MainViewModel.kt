@@ -210,8 +210,13 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
         val snapshot: List<String>
         synchronized(_logLock) {
             _logList.add(line)
-            while (_logList.size > 9999) _logList.removeAt(0)
-            persistLogsLocked()
+            if (_logList.size > MAX_LOG_LINES) {
+                // trim in blocks: rewriting the file for every line is slow on a Fire Stick
+                _logList.subList(0, _logList.size - MAX_LOG_LINES + 500).clear()
+                persistLogsLocked()
+            } else {
+                runCatching { logFile.appendText(line + "\n") }
+            }
             snapshot = _logList.toList()
         }
         _logs.value = snapshot
@@ -243,7 +248,7 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
         val snapshot: List<String>
         synchronized(_logLock) {
             val restored = runCatching {
-                if (logFile.exists()) logFile.readLines().takeLast(9999) else emptyList()
+                if (logFile.exists()) logFile.readLines().filter { it.isNotEmpty() }.takeLast(MAX_LOG_LINES) else emptyList()
             }.getOrDefault(emptyList())
             _logList.clear()
             _logList.addAll(restored)
@@ -254,7 +259,7 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
 
     private fun persistLogsLocked() {
         runCatching {
-            logFile.writeText(_logList.joinToString("\n"))
+            logFile.writeText(_logList.joinToString("\n", postfix = "\n"))
         }
     }
 
@@ -439,3 +444,5 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
         const val VIDEO_ACTION_SYNC_HOLD_MS = 700L
     }
 }
+
+private const val MAX_LOG_LINES = 3000
